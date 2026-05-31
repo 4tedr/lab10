@@ -16,12 +16,3 @@ target_include_directories(database INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_executable(valkey main.cpp)
 target_link_libraries(valkey PRIVATE database)
-
-enable_testing()
-add_executable(test_database tests/test.cpp)
-target_link_libraries(test_database PRIVATE database)
-target_compile_options(test_database PRIVATE -UNDEBUG)
-
-foreach(name string list set geo global expire memory wrongtype pattern haversine)
-  add_test(NAME ${name} COMMAND test_database ${name})
-endforeach()

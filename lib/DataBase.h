@@ -38,8 +38,6 @@ struct StringHash {
   }
 };
 
-// PATTERN
-
 inline bool MatchCharClass(std::string_view pat, size_t pos, char ch,
                            size_t& out_end) {
   size_t e = pos + 1;
@@ -128,8 +126,6 @@ inline bool IsLiteralPattern(std::string_view pat) {
   return true;
 }
 
-// GEO
-
 inline double GeoHaversineKm(double lon1, double lat1, double lon2,
                              double lat2) {
   constexpr double R_KM = 6372.8;
@@ -154,8 +150,6 @@ inline double GeoUnitToKmFactor(std::string_view unit) {
     return 0.0003048;
   return std::numeric_limits<double>::quiet_NaN();
 }
-
-// GEO PUBLIC
 
 struct GeoEntry {
   double lon;
@@ -185,8 +179,6 @@ template <typename V>
 using TransparentStringMap =
     std::unordered_map<std::string, V, StringHash, std::equal_to<>>;
 
-// STRING CASE
-
 struct StringCase {
   std::string value;
   static constexpr std::string_view type_name = "string";
@@ -204,8 +196,6 @@ struct StringCase {
            - static_cast<std::ptrdiff_t>(old_cap);
   }
 };
-
-// LIST CASE
 
 struct ListCase {
   std::deque<std::string> value;
@@ -249,8 +239,6 @@ struct ListCase {
   }
 };
 
-// SET CASE
-
 struct SetCase {
   TransparentStringSet value;
   static constexpr std::string_view type_name = "set";
@@ -271,8 +259,6 @@ struct SetCase {
     return cost;
   }
 };
-
-// GEO CASE
 
 struct GeoCase {
   TransparentStringMap<std::pair<double, double>> value;
@@ -300,8 +286,6 @@ struct GeoCase {
   }
 };
 
-// CELL
-
 using CaseVariant = std::variant<StringCase, ListCase, SetCase, GeoCase>;
 
 struct Cell {
@@ -309,8 +293,6 @@ struct Cell {
   std::optional<SteadyClock::time_point> expire = std::nullopt;
   CaseVariant body;
 };
-
-// DATABASE
 
 class DataBase {
  private:
@@ -326,8 +308,6 @@ class DataBase {
     Case* case_ptr;
     Cell* cell;
   };
-
-  // HELPERS
 
   template <typename It>
   It Helper_EraseIterator(It it) {
@@ -475,8 +455,6 @@ class DataBase {
     return sets;
   }
 
-  // SMOVE HELPERS
-
   template <typename NodeT>
   void Helper_SMoveDeposit(SetCase& dest, Cell& dest_cell, NodeT node) {
     auto inserted = dest.value.insert(std::move(node));
@@ -508,8 +486,6 @@ class DataBase {
     Helper_Apply(new_it->second, add_cost);
     return std::nullopt;
   }
-
-  // LIST HELPERS
 
   template <bool FromFront>
   std::expected<std::vector<std::string>, DBErrors>
@@ -571,8 +547,6 @@ class DataBase {
     return std::nullopt;
   }
 
-  // SET HELPERS
-
   struct OptionalSet {
     SetCase* set_ptr = nullptr;
     Cell* cell = nullptr;
@@ -588,8 +562,6 @@ class DataBase {
       return std::unexpected(WRONG_TYPE);
     return OptionalSet{set_ptr, &it->second};
   }
-
-  // GEO HELPERS
 
   std::optional<DBErrors>
   Helper_ValidateGeoCoords(std::span<const GeoEntry> entries) {
@@ -648,8 +620,6 @@ class DataBase {
     cell.body = std::move(node);
     return cell;
   }
-
-  // GEO SEARCH HELPERS
 
   struct GeoSearchBox {
     int32_t center_lon_bin;
@@ -729,8 +699,6 @@ class DataBase {
  public:
   DataBase() = default;
 
-  // GLOBAL
-
   std::string_view type(std::string_view key);
 
   std::vector<bool> Global_Del_Many(std::span<const std::string> keys);
@@ -759,13 +727,17 @@ class DataBase {
     return _max_memory.value_or(0);
   }
 
-  size_t Global_DBSize() const {
-    return _data_base.size();
+  size_t Global_DBSize() {
+    size_t n = 0;
+    auto now = SteadyClock::now();
+    for (const auto& [_, v] : _data_base) {
+      if (!v.expire.has_value() or *v.expire > now)
+        ++n;
+    }
+    return n;
   }
 
   size_t Global_MemoryUsage(std::string_view key);
-
-  // STRING
 
   std::optional<DBErrors> Set_String(std::string_view key, std::string value);
   std::expected<std::string, DBErrors> Get_String(std::string_view key);
@@ -776,8 +748,6 @@ class DataBase {
                                               long long seconds);
   std::expected<std::optional<SteadyClock::time_point>, DBErrors>
   TTL_String(std::string_view key);
-
-  // LIST
 
   std::optional<DBErrors> List_LPush_Many(std::string_view key,
                                           std::span<std::string> values);
@@ -818,8 +788,6 @@ class DataBase {
   std::optional<DBErrors> List_LInsert(std::string_view key, bool before,
                                        std::string_view pivot,
                                        std::string value);
-
-  // SET
 
   std::expected<size_t, DBErrors> Set_SAdd_Many(std::string_view key,
                                                 std::span<std::string> members);
@@ -882,8 +850,6 @@ class DataBase {
   std::expected<bool, DBErrors> Set_SMove(std::string_view source,
                                           std::string_view dest,
                                           std::string_view member);
-
-  // GEO
 
   std::expected<size_t, DBErrors> Geo_Add(std::string_view key,
                                           std::span<GeoEntry> entries);
